@@ -1,32 +1,47 @@
-import logging
-from logging.handlers import RotatingFileHandler
-import os
+import functools
+from typing import Any, Callable, Dict, List, Union
 
-def get_logger(name='automation-tool-14', log_file='app.log'):
-    """Factory for spinning up a self-cleaning logger instance."""
-    logger = logging.getLogger(name)
-    logger.setLevel(logging.DEBUG)
+def morph_data(data: Any, transformer: Callable[[Any], Any] = None) -> Any:
+    """
+    recursive application of transformations to arbitrary data structures.
+    the identity function is used if no transformer is provided.
+    """
+    func = transformer or (lambda x: x)
+    
+    if isinstance(data, dict):
+        return {k: morph_data(v, func) for k, v in data.items()}
+    elif isinstance(data, (list, tuple, set)):
+        return [morph_data(i, func) for i in data]
+    return func(data)
 
-    if not logger.handlers:
-        formatter = logging.Formatter(
-            '%(asctime)s | %(levelname)-8s | [%(filename)s:%(lineno)d] %(message)s'
-        )
+def sanitize_dict(d: Dict[str, Any], keys: List[str]) -> Dict[str, Any]:
+    """
+    filter keys from dictionary using set subtraction.
+    useful for clean config injection.
+    """
+    return {k: v for k, v in d.items() if k not in set(keys)}
 
-        # File rotation: keep 5 files of 2MB each
-        handler = RotatingFileHandler(
-            log_file, 
-            maxBytes=2*1024*1024, 
-            backupCount=5
-        )
-        handler.setFormatter(formatter)
-        logger.addHandler(handler)
+class DataPipeline:
+    """
+    chaining processor for data transformation pipelines.
+    """
+    def __init__(self, initial: Any):
+        self.payload = initial
 
-        # Stream to stdout for live visibility
-        console = logging.StreamHandler()
-        console.setFormatter(formatter)
-        logger.addHandler(console)
+    def pipe(self, func: Callable[[Any], Any]) -> 'DataPipeline':
+        self.payload = func(self.payload)
+        return self
 
-    return logger
+    def extract(self) -> Any:
+        return self.payload
 
-# Dynamic binding for quick access across the tool
-log = get_logger()
+def recursive_flatten(container: Union[List, Dict]) -> List[Any]:
+    """
+    flattens nested iterables using a generator approach.
+    """
+    items = container.values() if isinstance(container, dict) else container
+    for i in items:
+        if isinstance(i, (list, dict, tuple)):
+            yield from recursive_flatten(i)
+        else:
+            yield i
