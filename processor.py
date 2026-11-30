@@ -1,41 +1,39 @@
 import functools
-import itertools
-import multiprocessing
+import logging
+from typing import Callable, Any
 
-class BatchProcessor:
-    def __init__(self, chunk_size=1024):
-        self.chunk_size = chunk_size
-        self.memo = {}
+class DataResilienceHandler:
+    def __init__(self, logger: logging.Logger):
+        self.logger = logger
 
-    @staticmethod
-    def _heavy_compute(data):
-        return sum(x * x for x in data if x % 2 == 0)
+    def robust_execution(self, func: Callable) -> Callable:
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs) -> Any:
+            try:
+                return func(*args, **kwargs)
+            except (ValueError, TypeError, ZeroDivisionError) as e:
+                self.logger.warning(f"soft failure encountered: {e}")
+                return None
+            except Exception as e:
+                self.logger.critical(f"hard crash imminent: {e}")
+                raise
+        return wrapper
 
-    def process_stream(self, data_stream):
-        """Parallelized chunk processing with memoization cache."""
-        pool = multiprocessing.Pool(processes=multiprocessing.cpu_count())
-        
-        def chunker(iterable, size):
-            it = iter(iterable)
-            while True:
-                chunk = list(itertools.islice(it, size))
-                if not chunk:
-                    break
-                yield tuple(chunk)
+def safe_process(data: Any) -> Any:
+    if not data:
+        return "default_void"
+    return str(data).upper()
 
+class Processor:
+    def __init__(self):
+        self.log = logging.getLogger('automation-tool-14')
+        self.resilience = DataResilienceHandler(self.log)
+
+    def process_stream(self, items: list) -> list:
+        execute = self.resilience.robust_execution(safe_process)
         results = []
-        for chunk in chunker(data_stream, self.chunk_size):
-            if chunk in self.memo:
-                results.append(self.memo[chunk])
-                continue
-            
-            res = pool.apply(self._heavy_compute, (chunk,))
-            self.memo[chunk] = res
-            results.append(res)
-            
-        pool.close()
-        pool.join()
+        for item in items:
+            res = execute(item)
+            if res:
+                results.append(res)
         return results
-
-    def clear_cache(self):
-        self.memo.clear()
