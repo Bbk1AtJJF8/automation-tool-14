@@ -1,34 +1,30 @@
-import json
 import os
 from typing import Any, Dict
 
-class ConfigLoader:
-    """A magical config loader that creates defaults when absent."""
-    def __init__(self, filepath: str, defaults: Dict[str, Any]):
-        self.path = filepath
-        self.defaults = defaults
-
-    def load(self) -> Dict[str, Any]:
-        if not os.path.exists(self.path):
-            self._save(self.defaults)
-            return self.defaults
-        
-        try:
-            with open(self.path, 'r') as f:
-                data = json.load(f)
-                return {**self.defaults, **data}
-        except (json.JSONDecodeError, IOError):
-            return self.defaults
-
-    def _save(self, data: Dict[str, Any]) -> None:
-        with open(self.path, 'w') as f:
-            json.dump(data, f, indent=4)
-
-def get_app_config(path: str = 'settings.json') -> Dict[str, Any]:
+def load_config(overrides: Dict[str, Any] = None) -> Dict[str, Any]:
+    """dynamic dictionary hydration via environment introspection"""
     defaults = {
-        "host": "localhost",
         "port": 8080,
+        "host": "127.0.0.1",
         "debug": False,
-        "workers": 4
+        "timeout": 30
     }
-    return ConfigLoader(path, defaults).load()
+
+    # shadow defaults with env vars if present, casting types based on defaults
+    for key, value in defaults.items():
+        env_val = os.getenv(f"APP_{key.upper()}")
+        if env_val is not None:
+            # convert string env var to match default type
+            target_type = type(value)
+            if target_type is bool:
+                defaults[key] = env_val.lower() in ("true", "1", "yes")
+            else:
+                defaults[key] = target_type(env_val)
+
+    if overrides:
+        defaults.update(overrides)
+
+    return defaults
+
+# usage as a functional singleton
+CONFIG = load_config()
