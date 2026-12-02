@@ -1,30 +1,35 @@
-import os
+import json
+from pathlib import Path
 from typing import Any, Dict
 
-def load_config(overrides: Dict[str, Any] = None) -> Dict[str, Any]:
-    """dynamic dictionary hydration via environment introspection"""
-    defaults = {
-        "port": 8080,
-        "host": "127.0.0.1",
-        "debug": False,
-        "timeout": 30
-    }
+class ConfigManager:
+    def __init__(self, path: str, defaults: Dict[str, Any]):
+        self.path = Path(path)
+        self.defaults = defaults
+        self._data = self._load()
 
-    # shadow defaults with env vars if present, casting types based on defaults
-    for key, value in defaults.items():
-        env_val = os.getenv(f"APP_{key.upper()}")
-        if env_val is not None:
-            # convert string env var to match default type
-            target_type = type(value)
-            if target_type is bool:
-                defaults[key] = env_val.lower() in ("true", "1", "yes")
-            else:
-                defaults[key] = target_type(env_val)
+    def _load(self) -> Dict[str, Any]:
+        if not self.path.exists():
+            return self.defaults
+        try:
+            with open(self.path, 'r') as f:
+                content = json.load(f)
+            return {**self.defaults, **content}
+        except (json.JSONDecodeError, IOError):
+            return self.defaults
 
-    if overrides:
-        defaults.update(overrides)
+    def get(self, key: str, default: Any = None) -> Any:
+        return self._data.get(key, default)
 
-    return defaults
+    def __getattr__(self, name: str) -> Any:
+        if name in self._data:
+            return self._data[name]
+        raise AttributeError(f'Configuration key {name} missing')
 
-# usage as a functional singleton
-CONFIG = load_config()
+    def save(self) -> None:
+        with open(self.path, 'w') as f:
+            json.dump(self._data, f, indent=4)
+
+    def update(self, **kwargs: Any) -> None:
+        self._data.update(kwargs)
+        self.save()
