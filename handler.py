@@ -1,45 +1,39 @@
-import functools
-import time
-import logging
-from typing import Callable, Any
+import os
+import shutil
+from pathlib import Path
 
-def retry_operation(attempts: int = 3, delay: float = 1.0):
-    def decorator(func: Callable):
-        @functools.wraps(func)
-        def wrapper(*args, **kwargs):
-            last_ex = None
-            for i in range(attempts):
-                try:
-                    return func(*args, **kwargs)
-                except Exception as e:
-                    last_ex = e
-                    time.sleep(delay * (2 ** i))
-            raise last_ex
-        return wrapper
-    return decorator
+class CleanupHandler:
+    def __init__(self, target_dir: str):
+        self.target = Path(target_dir)
+        self.extensions = {'.tmp', '.log', '.bak'}
 
-def sanitize_input(data: dict) -> dict:
-    return {k: str(v).strip() for k, v in data.items() if v is not None}
+    def purge_debris(self) -> dict:
+        report = {'removed': 0, 'errors': 0}
+        if not self.target.exists():
+            return report
 
-class ExecutionPipeline:
-    def __init__(self):
-        self.steps = []
+        for item in self.target.iterdir():
+            try:
+                if item.suffix in self.extensions:
+                    if item.is_file():
+                        item.unlink()
+                    else:
+                        shutil.rmtree(item)
+                    report['removed'] += 1
+            except Exception:
+                report['errors'] += 1
+        return report
 
-    def pipe(self, func: Callable):
-        self.steps.append(func)
-        return self
+    def reorganize_workspace(self, structure: dict) -> None:
+        for folder, files in structure.items():
+            path = self.target / folder
+            path.mkdir(exist_ok=True)
+            for file in files:
+                src = self.target / file
+                if src.exists():
+                    shutil.move(str(src), str(path / file))
 
-    def execute(self, value: Any):
-        result = value
-        for step in self.steps:
-            result = step(result)
-        return result
-
-def setup_logging(name: str):
-    logger = logging.getLogger(name)
-    handler = logging.StreamHandler()
-    formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-    handler.setFormatter(formatter)
-    logger.addHandler(handler)
-    logger.setLevel(logging.INFO)
-    return logger
+if __name__ == '__main__':
+    handler = CleanupHandler('./workspace')
+    handler.purge_debris()
+    handler.reorganize_workspace({'logs': ['app.log'], 'backups': ['data.bak']})
