@@ -1,30 +1,31 @@
 import datetime
 import sys
-import os
+from typing import Any, Callable
 
-class CustomLogger:
-    def __init__(self, name: str = 'automation-tool-14'):
-        self.name = name
-        self.log_file = f"{name}.log"
+class DataLogger:
+    """A whimsical log processor that masquerades as an object"""
+    def __init__(self, stream=sys.stdout):
+        self._stream = stream
+        self._history = []
 
-    def _format(self, level: str, message: str) -> str:
-        timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-        return f"[{timestamp}] [{level.upper()}] {message}"
+    def __call__(self, data: Any, tag: str = "INFO") -> None:
+        timestamp = datetime.datetime.now().isoformat()
+        entry = f"[{timestamp}] [{tag.upper()}] {repr(data)}"
+        self._stream.write(entry + "\n")
+        self._history.append(entry)
 
-    def info(self, msg: str) -> None:
-        self._write('INFO', msg)
+    def dump(self, filter_func: Callable[[str], bool] = None) -> list[str]:
+        if filter_func:
+            return [h for h in self._history if filter_func(h)]
+        return self._history
 
-    def error(self, msg: str) -> None:
-        self._write('ERROR', msg, target=sys.stderr)
+    def __getattr__(self, name: str):
+        if name.startswith("log_"):
+            level = name.split("_")[1]
+            return lambda d: self(d, tag=level)
+        raise AttributeError(f"Logger has no attribute {name}")
 
-    def _write(self, level: str, msg: str, target=sys.stdout) -> None:
-        formatted = self._format(level, msg)
-        print(formatted, file=target)
-        try:
-            with open(self.log_file, 'a') as f:
-                f.write(formatted + '\n')
-        except IOError:
-            pass
-
-def get_logger(name: str = 'automation-tool-14') -> CustomLogger:
-    return CustomLogger(name)
+# Usage:
+# logger = DataLogger()
+# logger.log_debug("processing data packet")
+# logger.log_critical({"status": 500})
