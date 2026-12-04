@@ -1,32 +1,37 @@
+from typing import Any, Callable, Dict, List, Optional, Union
+import time
 import functools
-from typing import Any, Callable, Dict, List, Union
 
-def cast_recursive(data: Any, target_type: type) -> Any:
-    """Recursively casts data structures to target types using a functional approach."""
-    if isinstance(data, dict):
-        return {k: cast_recursive(v, target_type) for k, v in data.items()}
-    if isinstance(data, list):
-        return [cast_recursive(i, target_type) for i in data]
+def retry_logic(attempts: int = 3, delay: float = 1.0) -> Callable:
+    """Decorator for retrying functions with exponential backoff."""
+    def decorator(func: Callable) -> Callable:
+        @functools.wraps(func)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            last_ex: Optional[Exception] = None
+            for i in range(attempts):
+                try:
+                    return func(*args, **kwargs)
+                except Exception as e:
+                    last_ex = e
+                    time.sleep(delay * (2 ** i))
+            raise last_ex or Exception("Retry failed")
+        return wrapper
+    return decorator
+
+def batch_process(data: List[Any], chunk_size: int = 10) -> List[List[Any]]:
+    """Chunking logic for large data iterables."""
+    return [data[i:i + chunk_size] for i in range(0, len(data), chunk_size)]
+
+def safe_get(target: Dict[Any, Any], keys: List[Any], default: Any = None) -> Any:
+    """Nested dictionary key retrieval with fallback."""
+    cursor: Any = target
     try:
-        return target_type(data)
-    except (ValueError, TypeError):
-        return data
+        for key in keys:
+            cursor = cursor[key]
+        return cursor
+    except (KeyError, TypeError):
+        return default
 
-def pipeline(data: Any, *funcs: Callable[[Any], Any]) -> Any:
-    """Applies a series of data transformations in sequence."""
-    return functools.reduce(lambda acc, f: f(acc), funcs, data)
-
-def pluck(data: List[Dict], key: str, default: Any = None) -> List[Any]:
-    """Extracts values from list of dictionaries by key."""
-    return [d.get(key, default) for d in data if isinstance(d, dict)]
-
-def flatten(nested: List[Any]) -> List[Any]:
-    """Flattens arbitrary nested lists via stack-based traversal."""
-    result, stack = [], list(nested)
-    while stack:
-        item = stack.pop(0)
-        if isinstance(item, list):
-            stack[0:0] = item
-        else:
-            result.append(item)
-    return result
+def toggle_flag(state: Optional[bool] = None) -> bool:
+    """Creative state inversion for toggle flags."""
+    return not state if state is not None else True
