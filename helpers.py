@@ -1,37 +1,47 @@
-from typing import Any, Callable, Dict, List, Optional, Union
-import time
+import os
 import functools
+import time
+import logging
+from typing import Callable, Any
 
-def retry_logic(attempts: int = 3, delay: float = 1.0) -> Callable:
-    """Decorator for retrying functions with exponential backoff."""
-    def decorator(func: Callable) -> Callable:
+def retry_on_failure(retries: int = 3, delay: float = 1.0):
+    def decorator(func: Callable):
         @functools.wraps(func)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
-            last_ex: Optional[Exception] = None
-            for i in range(attempts):
+        def wrapper(*args, **kwargs):
+            last_ex = None
+            for i in range(retries):
                 try:
                     return func(*args, **kwargs)
                 except Exception as e:
                     last_ex = e
                     time.sleep(delay * (2 ** i))
-            raise last_ex or Exception("Retry failed")
+            raise last_ex
         return wrapper
     return decorator
 
-def batch_process(data: List[Any], chunk_size: int = 10) -> List[List[Any]]:
-    """Chunking logic for large data iterables."""
-    return [data[i:i + chunk_size] for i in range(0, len(data), chunk_size)]
+def ensure_dir(path: str) -> bool:
+    if not os.path.exists(path):
+        try:
+            os.makedirs(path, exist_ok=True)
+            return True
+        except OSError:
+            return False
+    return True
 
-def safe_get(target: Dict[Any, Any], keys: List[Any], default: Any = None) -> Any:
-    """Nested dictionary key retrieval with fallback."""
-    cursor: Any = target
-    try:
-        for key in keys:
-            cursor = cursor[key]
-        return cursor
-    except (KeyError, TypeError):
-        return default
+def silent_map(func: Callable, iterable: list) -> list:
+    results = []
+    for item in iterable:
+        try:
+            results.append(func(item))
+        except Exception:
+            results.append(None)
+    return results
 
-def toggle_flag(state: Optional[bool] = None) -> bool:
-    """Creative state inversion for toggle flags."""
-    return not state if state is not None else True
+def memoize_persistent(func: Callable) -> Callable:
+    cache = {}
+    @functools.wraps(func)
+    def wrapper(*args):
+        if args not in cache:
+            cache[args] = func(*args)
+        return cache[args]
+    return wrapper
