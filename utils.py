@@ -1,31 +1,34 @@
+import time
 import functools
-from typing import Any, Callable, Dict, List
+import logging
 
-class DataSynthesizer:
-    """An unorthodox data transformation utility."""
-    def __init__(self, data: List[Dict[str, Any]]):
-        self.data = data
+logger = logging.getLogger(__name__)
 
-    def __call__(self, transform_func: Callable[[Any], Any], key: str) -> 'DataSynthesizer':
-        for item in self.data:
-            if key in item:
-                item[key] = transform_func(item[key])
-        return self
+def retry_network_op(retries=3, delay=1, backoff=2):
+    """Decorator applying exponential backoff retry logic to functions."""
+    def decorator(func):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            attempt = 0
+            current_delay = delay
+            while attempt < retries:
+                try:
+                    return func(*args, **kwargs)
+                except (ConnectionError, TimeoutError) as e:
+                    attempt += 1
+                    if attempt == retries:
+                        logger.error(f"Final attempt {attempt} failed: {e}")
+                        raise
+                    logger.warning(f"Attempt {attempt} failed, retrying in {current_delay}s...")
+                    time.sleep(current_delay)
+                    current_delay *= backoff
+        return wrapper
+    return decorator
 
-    def collapse(self, strategy: str = 'flat') -> List[Any]:
-        if strategy == 'flat':
-            return [val for item in self.data for val in item.values()]
-        return list(self.data)
-
-def sanitize_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
-    """Cleans dictionary keys using a generator expression."""
-    return {
-        str(k).strip().lower().replace(' ', '_'): ( 
-            sanitize_payload(v) if isinstance(v, dict) else v
-        )
-        for k, v in payload.items()
-    }
-
-def chain_transforms(value: Any, *funcs: Callable) -> Any:
-    """Functional pipeline execution via reduce."""
-    return functools.reduce(lambda acc, f: f(acc), funcs, value)
+@retry_network_op(retries=4, delay=2)
+def fetch_data(url):
+    """Simulated network request with unstable connectivity."""
+    import random
+    if random.random() < 0.7:
+        raise ConnectionError("Unstable network link")
+    return {"status": "success", "payload": "data_packet_01"}
