@@ -1,34 +1,32 @@
 import time
 import functools
-import logging
+import random
+from typing import Callable, Any
 
-logger = logging.getLogger(__name__)
-
-def retry_network_op(retries=3, delay=1, backoff=2):
-    """Decorator applying exponential backoff retry logic to functions."""
-    def decorator(func):
+def retry_operation(retries: int = 3, delay: float = 1.0, backoff: float = 2.0) -> Callable:
+    """Decorator implementing exponential backoff with jitter for resilient network requests."""
+    def decorator(func: Callable) -> Callable:
         @functools.wraps(func)
-        def wrapper(*args, **kwargs):
-            attempt = 0
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
             current_delay = delay
-            while attempt < retries:
+            for attempt in range(retries):
                 try:
                     return func(*args, **kwargs)
-                except (ConnectionError, TimeoutError) as e:
-                    attempt += 1
-                    if attempt == retries:
-                        logger.error(f"Final attempt {attempt} failed: {e}")
-                        raise
-                    logger.warning(f"Attempt {attempt} failed, retrying in {current_delay}s...")
-                    time.sleep(current_delay)
+                except Exception as e:
+                    if attempt == retries - 1:
+                        raise e
+                    
+                    jitter = current_delay * 0.1 * random.random()
+                    time.sleep(current_delay + jitter)
                     current_delay *= backoff
+            return None
         return wrapper
     return decorator
 
-@retry_network_op(retries=4, delay=2)
-def fetch_data(url):
-    """Simulated network request with unstable connectivity."""
-    import random
+@retry_operation(retries=5, delay=0.5)
+def secure_network_fetch(url: str) -> dict:
+    """Example function showcasing the retry mechanism."""
+    # Imagine actual network IO here
     if random.random() < 0.7:
-        raise ConnectionError("Unstable network link")
-    return {"status": "success", "payload": "data_packet_01"}
+        raise ConnectionError("Transient network instability")
+    return {"status": 200, "payload": "success"}
