@@ -1,19 +1,17 @@
 # automation-tool-14
 
-`automation-tool-14` is a lightweight, high-performance Python framework designed to streamline repetitive cross-platform workflows. It provides a modular architecture that allows developers to automate complex shell interactions and data processing tasks with minimal overhead.
+A robust, high-performance automation framework designed to streamline repetitive task execution across local and remote environments. This tool minimizes manual configuration through a modular plugin architecture, enabling developers to build and scale workflows with minimal overhead.
 
-![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+## Key Features
 
-### Key Features
+*   **Task Scheduling:** Built-in cron-style scheduler to trigger operations at precise intervals or system events.
+*   **Parallel Execution:** Multi-threaded engine that processes batch operations concurrently to significantly reduce total runtime.
+*   **Dynamic Configuration:** Seamless integration with YAML and JSON configuration files for easy environment management.
+*   **Logging & Auditing:** Comprehensive trace logging to monitor execution status and generate detailed post-process reports.
 
-*   **Task Scheduling:** Built-in cron-style scheduling engine to trigger scripts based on time intervals or system events.
-*   **Parallel Execution:** Multi-threaded worker pool to execute independent automation tasks concurrently, significantly reducing total runtime.
-*   **Dynamic Configuration:** Seamless integration with YAML and JSON files to manage environment-specific variables without code changes.
-*   **Extensible Hook System:** Plug-and-play architecture supporting custom pre-run and post-run hooks for logging and notification integration.
+## Installation
 
-### Installation
-
-Requires Python 3.8 or higher. Install the package directly via pip:
+Ensure you have Python 3.9+ installed on your system. It is recommended to use a virtual environment:
 
 ```bash
 # Clone the repository
@@ -21,37 +19,28 @@ git clone https://github.com/Developer/automation-tool-14.git
 cd automation-tool-14
 
 # Install dependencies
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### Basic Usage
+## Basic Usage
 
-You can initialize a new automation sequence by defining a configuration file and invoking the runner module:
-
-```python
-from automation_tool_14 import Runner
-
-# Initialize the engine with a config file
-engine = Runner(config_path='config/tasks.yaml')
-
-# Execute defined sequences
-engine.run()
-```
-
-For advanced CLI usage, execute the following command in your terminal:
+Run a workflow defined in your configuration file using the command-line interface:
 
 ```bash
-python -m automation_tool_14 --execute --config ./tasks.yaml --verbose
+# Execute a task workflow
+python main.py --config configs/production.yaml --run
 ```
 
-### Configuration
-Create a `tasks.yaml` in your root directory to define your tasks:
-```yaml
-tasks:
-  - name: cleanup
-    command: "rm -rf ./tmp/*"
-    interval: "daily"
+To view all available operational flags and parameters, run:
+
+```bash
+python main.py --help
 ```
 
-### License
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+## License
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+Distributed under the MIT License. See `LICENSE` for more information.
