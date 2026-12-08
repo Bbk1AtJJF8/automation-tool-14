@@ -1,32 +1,34 @@
-import time
 import functools
-import random
-from typing import Callable, Any
+import json
+from typing import Any, Callable
 
-def retry_operation(retries: int = 3, delay: float = 1.0, backoff: float = 2.0) -> Callable:
-    """Decorator implementing exponential backoff with jitter for resilient network requests."""
-    def decorator(func: Callable) -> Callable:
-        @functools.wraps(func)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
-            current_delay = delay
-            for attempt in range(retries):
-                try:
-                    return func(*args, **kwargs)
-                except Exception as e:
-                    if attempt == retries - 1:
-                        raise e
-                    
-                    jitter = current_delay * 0.1 * random.random()
-                    time.sleep(current_delay + jitter)
-                    current_delay *= backoff
-            return None
-        return wrapper
-    return decorator
+def pipe(data: Any, *funcs: Callable[[Any], Any]) -> Any:
+    return functools.reduce(lambda x, f: f(x), funcs, data)
 
-@retry_operation(retries=5, delay=0.5)
-def secure_network_fetch(url: str) -> dict:
-    """Example function showcasing the retry mechanism."""
-    # Imagine actual network IO here
-    if random.random() < 0.7:
-        raise ConnectionError("Transient network instability")
-    return {"status": 200, "payload": "success"}
+def cast_data(schema: dict) -> Callable[[dict], dict]:
+    def transform(data: dict) -> dict:
+        return {k: schema.get(k, lambda x: x)(v) for k, v in data.items()}
+    return transform
+
+def robust_json_load(raw: str) -> dict:
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return {}
+
+def deep_freeze(obj: Any) -> Any:
+    if isinstance(obj, list):
+        return tuple(deep_freeze(i) for i in obj)
+    elif isinstance(obj, dict):
+        return frozenset((k, deep_freeze(v)) for k, v in obj.items())
+    return obj
+
+def memoize_data(func: Callable) -> Callable:
+    cache = {}
+    @functools.wraps(func)
+    def wrapper(data: Any) -> Any:
+        key = deep_freeze(data)
+        if key not in cache:
+            cache[key] = func(data)
+        return cache[key]
+    return wrapper
