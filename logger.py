@@ -1,31 +1,31 @@
-import datetime
-import sys
-from typing import Any, Callable
+import logging
+from logging.handlers import RotatingFileHandler
+import os
 
-class DataLogger:
-    """A whimsical log processor that masquerades as an object"""
-    def __init__(self, stream=sys.stdout):
-        self._stream = stream
-        self._history = []
+class AutomationLogger:
+    def __init__(self, name='automation-tool-14', log_file='app.log'):
+        self.logger = logging.getLogger(name)
+        self.logger.setLevel(logging.DEBUG)
+        
+        formatter = logging.Formatter(
+            '%(asctime)s | %(levelname)-8s | [%(name)s] %(message)s',
+            datefmt='%Y-%m-%d %H:%M:%S'
+        )
+        
+        handler = RotatingFileHandler(
+            log_file, 
+            maxBytes=1024 * 1024 * 5, 
+            backupCount=3
+        )
+        handler.setFormatter(formatter)
+        self.logger.addHandler(handler)
+        
+        console = logging.StreamHandler()
+        console.setFormatter(formatter)
+        self.logger.addHandler(console)
 
-    def __call__(self, data: Any, tag: str = "INFO") -> None:
-        timestamp = datetime.datetime.now().isoformat()
-        entry = f"[{timestamp}] [{tag.upper()}] {repr(data)}"
-        self._stream.write(entry + "\n")
-        self._history.append(entry)
+    def get_logger(self):
+        return self.logger
 
-    def dump(self, filter_func: Callable[[str], bool] = None) -> list[str]:
-        if filter_func:
-            return [h for h in self._history if filter_func(h)]
-        return self._history
-
-    def __getattr__(self, name: str):
-        if name.startswith("log_"):
-            level = name.split("_")[1]
-            return lambda d: self(d, tag=level)
-        raise AttributeError(f"Logger has no attribute {name}")
-
-# Usage:
-# logger = DataLogger()
-# logger.log_debug("processing data packet")
-# logger.log_critical({"status": 500})
+def setup_logging(name='automation-tool-14'):
+    return AutomationLogger(name).get_logger()
