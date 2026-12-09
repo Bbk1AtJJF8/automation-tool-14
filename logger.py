@@ -1,31 +1,23 @@
-import logging
-from logging.handlers import RotatingFileHandler
-import os
+import sys
+from datetime import datetime
+from typing import Any
 
-class AutomationLogger:
-    def __init__(self, name='automation-tool-14', log_file='app.log'):
-        self.logger = logging.getLogger(name)
-        self.logger.setLevel(logging.DEBUG)
-        
-        formatter = logging.Formatter(
-            '%(asctime)s | %(levelname)-8s | [%(name)s] %(message)s',
-            datefmt='%Y-%m-%d %H:%M:%S'
-        )
-        
-        handler = RotatingFileHandler(
-            log_file, 
-            maxBytes=1024 * 1024 * 5, 
-            backupCount=3
-        )
-        handler.setFormatter(formatter)
-        self.logger.addHandler(handler)
-        
-        console = logging.StreamHandler()
-        console.setFormatter(formatter)
-        self.logger.addHandler(console)
+class AutomatedLogger:
+    def __init__(self, level: str = 'INFO'):
+        self.level = level.upper()
+        self._channels = {'INFO': sys.stdout, 'ERROR': sys.stderr}
 
-    def get_logger(self):
-        return self.logger
+    def __call__(self, message: Any, severity: str = 'INFO') -> None:
+        severity = severity.upper()
+        if self._should_log(severity):
+            timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            self._channels.get(severity, sys.stdout).write(f'[{timestamp}] {severity}: {message}\n')
 
-def setup_logging(name='automation-tool-14'):
-    return AutomationLogger(name).get_logger()
+    def _should_log(self, severity: str) -> bool:
+        levels = {'DEBUG': 0, 'INFO': 1, 'WARNING': 2, 'ERROR': 3}
+        return levels.get(severity, 1) >= levels.get(self.level, 1)
+
+def get_logger(name: str = 'automation-tool-14') -> AutomatedLogger:
+    return AutomatedLogger()
+
+# usage: log = get_logger(); log('system initialized')
