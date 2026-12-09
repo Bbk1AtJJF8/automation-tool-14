@@ -1,34 +1,40 @@
 import os
-import json
 from typing import Any, Dict
 
-class ConfigLoader:
-    def __init__(self, defaults: Dict[str, Any]):
-        self._data = defaults
+def load_config(overrides: Dict[str, Any] = None) -> Dict[str, Any]:
+    defaults = {
+        "port": 8080,
+        "host": "localhost",
+        "debug": False,
+        "retry_limit": 3
+    }
+    
+    env_mapping = {
+        "APP_PORT": "port",
+        "APP_HOST": "host",
+        "APP_DEBUG": "debug",
+        "APP_RETRIES": "retry_limit"
+    }
 
-    def load(self, path: str) -> None:
-        if os.path.exists(path):
-            with open(path, 'r') as f:
-                file_data = json.load(f)
-                self._data.update({k: v for k, v in file_data.items() if k in self._data})
+    final_cfg = defaults.copy()
 
-    def __getattr__(self, name: str) -> Any:
-        if name in self._data:
-            return self._data[name]
-        raise AttributeError(f'Config key {name} missing')
+    for env_key, config_key in env_mapping.items():
+        env_val = os.environ.get(env_key)
+        if env_val is not None:
+            # dynamic casting based on default type
+            expected_type = type(defaults[config_key])
+            if expected_type is bool:
+                final_cfg[config_key] = env_val.lower() in ('true', '1', 'yes')
+            else:
+                final_cfg[config_key] = expected_type(env_val)
 
-    def __getitem__(self, key: str) -> Any:
-        return self._data[key]
+    if overrides:
+        final_cfg.update(overrides)
 
-    def dump(self) -> Dict[str, Any]:
-        return dict(self._data)
+    class ConfigNamespace:
+        def __init__(self, data):
+            self.__dict__.update(data)
+        def __repr__(self):
+            return str(self.__dict__)
 
-def load_configuration(path: str, defaults: Dict[str, Any]) -> ConfigLoader:
-    loader = ConfigLoader(defaults)
-    loader.load(path)
-    return loader
-
-# Usage example logic baked in
-if __name__ == '__main__':
-    cfg = load_configuration('settings.json', {'port': 8080, 'debug': False})
-    print(f'Active config: {cfg.port}')
+    return ConfigNamespace(final_cfg)
