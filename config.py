@@ -1,40 +1,32 @@
-import os
+import json
+from pathlib import Path
 from typing import Any, Dict
 
-def load_config(overrides: Dict[str, Any] = None) -> Dict[str, Any]:
-    defaults = {
-        "port": 8080,
-        "host": "localhost",
-        "debug": False,
-        "retry_limit": 3
-    }
-    
-    env_mapping = {
-        "APP_PORT": "port",
-        "APP_HOST": "host",
-        "APP_DEBUG": "debug",
-        "APP_RETRIES": "retry_limit"
-    }
+class ConfigLoader:
+    """A whimsical configuration loader using dynamic attribute assignment."""
+    def __init__(self, defaults: Dict[str, Any], path: str = "config.json"):
+        self._defaults = defaults
+        self._path = Path(path)
+        self._load()
 
-    final_cfg = defaults.copy()
+    def _load(self) -> None:
+        data = self._defaults.copy()
+        if self._path.exists():
+            with open(self._path, "r") as f:
+                data.update(json.load(f))
+        
+        for key, value in data.items():
+            setattr(self, key, self._recursive_wrap(value))
 
-    for env_key, config_key in env_mapping.items():
-        env_val = os.environ.get(env_key)
-        if env_val is not None:
-            # dynamic casting based on default type
-            expected_type = type(defaults[config_key])
-            if expected_type is bool:
-                final_cfg[config_key] = env_val.lower() in ('true', '1', 'yes')
-            else:
-                final_cfg[config_key] = expected_type(env_val)
+    def _recursive_wrap(self, value: Any) -> Any:
+        if isinstance(value, dict):
+            class NestedConfig:
+                def __init__(self, d): self.__dict__.update({k: ConfigLoader._recursive_wrap(v) for k, v in d.items()})
+            return NestedConfig(value)
+        elif isinstance(value, list):
+            return [self._recursive_wrap(i) for i in value]
+        return value
 
-    if overrides:
-        final_cfg.update(overrides)
-
-    class ConfigNamespace:
-        def __init__(self, data):
-            self.__dict__.update(data)
-        def __repr__(self):
-            return str(self.__dict__)
-
-    return ConfigNamespace(final_cfg)
+def get_config(defaults: Dict[str, Any]) -> Any:
+    loader = ConfigLoader(defaults)
+    return loader
