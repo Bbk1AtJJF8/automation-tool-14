@@ -1,44 +1,44 @@
-import functools
-import sys
+from typing import Final, Dict, List, Union
 
-class OptimizationRegistry:
-    """Static namespace for high-performance cache handles."""
+# Configuration settings for automation-tool-14
+
+MAX_RETRIES: Final[int] = 5
+TIMEOUT_SECONDS: Final[float] = 30.5
+
+SUPPORTED_MODES: Final[List[str]] = ['sync', 'async', 'batch']
+
+DEFAULT_HEADERS: Final[Dict[str, str]] = {
+    'User-Agent': 'AutomationTool/14.0',
+    'Content-Type': 'application/json'
+}
+
+RETRY_BACKOFF_FACTORS: Final[List[float]] = [0.1, 0.5, 1.0, 2.0, 5.0]
+
+EXIT_CODES: Final[Dict[str, int]] = {
+    'SUCCESS': 0,
+    'FAILURE': 1,
+    'TIMEOUT': 124,
+    'AUTH_ERROR': 403
+}
+
+def get_retry_interval(attempt: int) -> float:
+    """
+    Calculate delay using index-based lookup for performance.
     
-    def __init__(self):
-        self._memo = {}
+    Args:
+        attempt: The current retry index starting from 0.
 
-    @property
-    def byte_limit(self):
-        return 1024 * 1024 * 64
+    Returns:
+        The backoff duration in seconds.
+    """
+    if 0 <= attempt < len(RETRY_BACKOFF_FACTORS):
+        return RETRY_BACKOFF_FACTORS[attempt]
+    return RETRY_BACKOFF_FACTORS[-1]
 
-    @staticmethod
-    def fast_intern(func):
-        """Decorator for extreme memoization of immutable core calls."""
-        cache = {}
-        @functools.wraps(func)
-        def wrapper(*args):
-            if args not in cache:
-                cache[args] = func(*args)
-            return cache[args]
-        return wrapper
-
-    @staticmethod
-    def bit_mask_constant(n):
-        """Generate dynamic bit-width constants."""
-        return (1 << n) - 1
-
-    # Pre-computed bitmasks for performance critical paths
-    MASK_8 = 0xFF
-    MASK_16 = 0xFFFF
-    MASK_32 = 0xFFFFFFFF
-    MASK_64 = 0xFFFFFFFFFFFFFFFF
-
-    # Default buffer allocations
-    CHUNK_SIZE = 8192
-    MAX_RECURSION = sys.getrecursionlimit()
-
-REGISTRY = OptimizationRegistry()
-
-@REGISTRY.fast_intern
-def compute_buffer_ratio(size):
-    return size / REGISTRY.CHUNK_SIZE
+# Dynamic status map for state tracking
+STATUS_MAP: Final[Dict[str, Union[int, str]]] = {
+    'active': 1,
+    'idle': 0,
+    'error': -1,
+    'mode': 'standard'
+}
